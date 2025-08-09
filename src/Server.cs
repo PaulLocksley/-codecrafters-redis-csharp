@@ -14,13 +14,16 @@ TcpListener server = new TcpListener(IPAddress.Any, 6379);
 static async Task handleConnection(TcpClient tcpClient)
 {
     await using NetworkStream stream = tcpClient.GetStream();
-    var buffer = new Byte[1024];
-    var input_length = stream.Read(buffer);
-    var input_text = Encoding.ASCII.GetString(buffer[0..input_length]);
-    var commands = input_text.Split();
-    foreach (var command in commands)
+    while (stream.CanRead)
     {
-        stream.Write(Encoding.UTF8.GetBytes("+PONG\r\n"));
+        var buffer = new Byte[1024];
+        var input_length = stream.Read(buffer);
+        var input_text = Encoding.ASCII.GetString(buffer[0..input_length]);
+        var commands = input_text.Split();
+        if (input_text.Contains("PING"))
+        {
+            stream.Write(Encoding.UTF8.GetBytes("+PONG\r\n"));
+        }
     }
 
 }
@@ -30,7 +33,6 @@ try
 {
     while (true)
     {
-        Console.WriteLine("Looping.");
         var client = await server.AcceptTcpClientAsync();
         _ = Task.Run(() => handleConnection(client));
     }
