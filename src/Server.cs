@@ -63,7 +63,6 @@ static async Task handleConnection(TcpClient tcpClient)
         };
 
         stream.Write(Encoding.UTF8.GetBytes(output_string));
-        stream.Close();
     }
 
 }
