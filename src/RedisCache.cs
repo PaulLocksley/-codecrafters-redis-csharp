@@ -77,7 +77,17 @@ internal class RedisCache
         var items = item.Value.Value as List<string>;
         var startIndex = int.Parse(command.Args[1]);
         if (startIndex >= items!.Count) { return []; }
-        var endIndex = Math.Min(int.Parse(command.Args[2]), items!.Count - 1);
+        var endIndex = int.Parse(command.Args[2]);
+        if (startIndex < 0)
+        {
+
+            startIndex = items.Count + startIndex;
+        }
+        if (endIndex < 0)
+        {
+            endIndex = items.Count + endIndex;
+        }
+        endIndex = Math.Min(endIndex, items!.Count - 1);
         return items[startIndex..(endIndex + 1)];
     }
 
