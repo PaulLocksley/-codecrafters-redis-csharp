@@ -3,31 +3,72 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.VisualBasic;
 
 // You can use print statements as follows for debugging, they'll be visible when running tests.
-Console.WriteLine("Logs from your program will appear here!");
 
-// Uncomment this block to pass the first stage
-TcpListener server = new TcpListener(IPAddress.Any, 6379);
+static RedisCommand parseCommand(NetworkStream input)
+{
+    //*5 $4 echo $11 test\\r\\nsad $3 osd $2 so $1 s
+    var input_list = new List<string>();
+    var buffer = new Byte[1024];
+    var segment_start = 0;
+    var bytes_read = 0;
+    while (true)
+    {
+        bytes_read = input.Read(buffer);
+        segment_start = 0;
+        for (int i = segment_start; i < bytes_read; i++)
+        {
+            if (buffer[i] == 13 && buffer[i + 1] == 10)
+            {
+                input_list.Add(Encoding.ASCII.GetString(buffer[segment_start..i]));
+                i++;
+                segment_start = i + 1;
+            }
+        }
+        if (bytes_read != 1024) { break; }
+        throw new NotImplementedException("haven't handled overflow case.");
+    }
+
+    if (input_list.Count == 0) { return new RedisCommand(RedisCommands.none, []); }
+
+    var token_count = int.Parse(input_list[0][1..]);
+    var argument_list = new List<string>();
+    if (input_list.Count - 1 != token_count * 2) { throw new Exception("End of input early. or this isn't real."); }
+    for (int i = 1; i < input_list.Count; i += 2)
+    {
+        if (int.Parse(input_list[i][1..]) != input_list[i + 1].Length) { throw new Exception("Input word length not quite right..."); }
+        if (i == 1) { continue; }
+        argument_list.Add(input_list[i + 1]);
+    }
+    Enum.TryParse(input_list[2].ToLower(), out RedisCommands command);
+    return new RedisCommand(command, argument_list);
+}
+
 static async Task handleConnection(TcpClient tcpClient)
 {
     await using NetworkStream stream = tcpClient.GetStream();
     while (stream.CanRead)
     {
-        var buffer = new Byte[1024];
-        var input_length = stream.Read(buffer);
-        var input_text = Encoding.ASCII.GetString(buffer[0..input_length]);
-        var commands = input_text.Split();
-        if (input_text.Contains("PING"))
+        var input = parseCommand(stream);
+
+        var output_string = input.Command switch
         {
-            stream.Write(Encoding.UTF8.GetBytes("+PONG\r\n"));
-        }
+            RedisCommands.ping => "+PONG\r\n",
+            RedisCommands.echo => string.Concat(input.Args.Select(arg => $"${arg.Length}\r\n{arg}\r\n")),
+            _ => "Err"
+        };
+
+        stream.Write(Encoding.UTF8.GetBytes(output_string));
+        stream.Close();
     }
 
 }
 
+TcpListener server = new TcpListener(IPAddress.Any, 6379);
 server.Start();
 try
 {
