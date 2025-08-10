@@ -81,11 +81,11 @@ internal class RedisCache
         if (startIndex < 0)
         {
 
-            startIndex = items.Count + startIndex;
+            startIndex = Math.Max(items.Count + startIndex, 0);
         }
         if (endIndex < 0)
         {
-            endIndex = items.Count + endIndex;
+            endIndex = Math.Max(items.Count + endIndex, 0);
         }
         endIndex = Math.Min(endIndex, items!.Count - 1);
         return items[startIndex..(endIndex + 1)];
