@@ -36,19 +36,35 @@ internal class RedisCache
         return true;
     }
 
+    private CacheElement? getCachedItem(string key)
+    {
+        var found = _cache.TryGetValue(key, out var cacheElement);
+        if (!found) { return null; }
+        if (cacheElement.Timeout is not null && cacheElement.Timeout <= DateTime.UtcNow)
+        {
+            _cache.TryRemove(key, out var _);
+            return null;
+        }
+        return cacheElement;
+    }
 
     public string? GetCacheValue(RedisCommand command)
     {
-        var found = _cache.TryGetValue(command.Args[0], out var cacheElement);
-        if (!found) { return null; }
-        if (cacheElement.timeout is not null && cacheElement.timeout <= DateTime.UtcNow)
-        {
-            _cache.TryRemove(command.Args[0], out var _);
-            return null;
-        }
-        return cacheElement.value;
+        var maybeCacheElement = getCachedItem(command.Args[0]);
+        if (maybeCacheElement is null) { return null; }
+        var realCacheElement = maybeCacheElement.Value; //where is this wrapper coming from?
+        var converted_value = (string?)realCacheElement.Value ?? throw new Exception("wrong value for get string.");
+        return converted_value;
     }
 
+    public int RPush(RedisCommand command)
+    {
+        var maybeCacheElement = getCachedItem(command.Args[0]);
+        var list = maybeCacheElement?.Value as List<string> ?? new List<string>();
+        list.Add(command.Args[1]);
+        _cache[command.Args[0]] = new CacheElement(value: list);
+        return list.Count;
+    }
     public RedisCache()
     {
         _cache = new();

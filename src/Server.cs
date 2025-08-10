@@ -86,6 +86,9 @@ internal class Program
                             _ => CreateBulkString(cache_value)
                         });
                         break;
+                    case RedisCommands.rpush:
+                        output_string.Append($":{cache.RPush(input)}\r\n");
+                        break;
                 }
                 stream.Write(Encoding.UTF8.GetBytes(output_string.ToString()));
             }

@@ -11,11 +11,12 @@ public enum RedisCommands
     none,
     set,
     get,
+    rpush,
 }
 
-struct CacheElement(string value, DateTime? timeout = null)
+struct CacheElement(object value, DateTime? timeout = null)
 {
 
-    public DateTime? timeout = timeout;
-    public string value = value;
+    public DateTime? Timeout = timeout;
+    public object Value = value;
 }
