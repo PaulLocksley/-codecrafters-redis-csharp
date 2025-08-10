@@ -13,9 +13,9 @@ public enum RedisCommands
     get,
 }
 
-struct CacheElement(string value, int timeout = -1)
+struct CacheElement(string value, DateTime? timeout = null)
 {
 
-    public int timeout = timeout;
+    public DateTime? timeout = timeout;
     public string value = value;
 }
