@@ -69,7 +69,17 @@ internal class RedisCache
         _cache[command.Args[0]] = new CacheElement(value: list);
         return list.Count;
     }
-
+    public int LPush(RedisCommand command)
+    {
+        var maybeCacheElement = getCachedItem(command.Args[0]);
+        var list = maybeCacheElement?.Value as List<string> ?? new List<string>();
+        for (int i = 1; i < command.Args.Count; i++)
+        {
+            list = [.. list.Prepend(command.Args[i])];
+        }
+        _cache[command.Args[0]] = new CacheElement(value: list);
+        return list.Count;
+    }
     public IList<string> ListRange(RedisCommand command)
     {
         var item = getCachedItem(command.Args[0]);

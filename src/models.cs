@@ -12,6 +12,7 @@ public enum RedisCommands
     set,
     get,
     rpush,
+    lpush,
     lrange,
 }
 

@@ -99,6 +99,9 @@ internal class Program
                     case RedisCommands.rpush:
                         output_string.Append($":{cache.RPush(input)}\r\n");
                         break;
+                    case RedisCommands.lpush:
+                        output_string.Append($":{cache.LPush(input)}\r\n");
+                        break;
                     case RedisCommands.lrange:
                         var list = cache.ListRange(input);
                         output_string.Append(CreateListString(list));
