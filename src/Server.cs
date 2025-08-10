@@ -109,6 +109,14 @@ internal class Program
                         var list = cache.ListRange(input);
                         output_string.Append(CreateListString(list));
                         break;
+                    case RedisCommands.lpop:
+                        var list_item_value = cache.LPop(input);
+                        output_string.Append(list_item_value switch
+                        {
+                            null => "$-1\r\n",
+                            _ => CreateBulkString(list_item_value)
+                        });
+                        break;
                 }
                 stream.Write(Encoding.UTF8.GetBytes(output_string.ToString()));
             }

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data;
 using System.Dynamic;
+using System.Reflection.Metadata.Ecma335;
 using System.Runtime.CompilerServices;
 
 namespace codecrafters_redis.src;
@@ -85,6 +86,17 @@ internal class RedisCache
         var maybeCacheElement = getCachedItem(command.Args[0]);
         var list = maybeCacheElement?.Value as List<string> ?? new List<string>();
         return list.Count;
+    }
+
+    public string? LPop(RedisCommand command)
+    {
+        var maybeCacheElement = getCachedItem(command.Args[0]);
+        var list = maybeCacheElement?.Value as List<string> ?? null;
+        if (list is null || list.Count == 0) { return null; }
+        var item = list[0];
+        list.RemoveAt(0);
+        _cache[command.Args[0]] = new CacheElement(value: list);
+        return item;
     }
     public IList<string> ListRange(RedisCommand command)
     {

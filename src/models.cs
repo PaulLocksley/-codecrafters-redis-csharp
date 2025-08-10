@@ -15,6 +15,7 @@ public enum RedisCommands
     lpush,
     lrange,
     llen,
+    lpop,
 }
 
 struct CacheElement(object value, DateTime? timeout = null)
