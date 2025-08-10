@@ -66,6 +66,10 @@ internal class Program
             }
             return output_string.ToString();
         }
+        static string CreateSmartListString(IList<string> list)
+        {
+            return list.Count == 1 ? CreateBulkString(list[0]) : CreateListString(list);
+        }
 
         var cache = new RedisCache();
 
@@ -114,7 +118,7 @@ internal class Program
                         output_string.Append(list_item_value switch
                         {
                             null => "$-1\r\n",
-                            _ => CreateListString(list_item_value)
+                            _ => CreateSmartListString(list_item_value)
                         });
                         break;
                 }
