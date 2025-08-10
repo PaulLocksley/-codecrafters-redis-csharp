@@ -61,7 +61,10 @@ internal class RedisCache
     {
         var maybeCacheElement = getCachedItem(command.Args[0]);
         var list = maybeCacheElement?.Value as List<string> ?? new List<string>();
-        list.Add(command.Args[1]);
+        for (int i = 1; i < command.Args.Count; i++)
+        {
+            list.Add(command.Args[i]);
+        }
         _cache[command.Args[0]] = new CacheElement(value: list);
         return list.Count;
     }
