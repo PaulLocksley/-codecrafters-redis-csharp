@@ -12,6 +12,7 @@ public enum RedisCommands
     set,
     get,
     rpush,
+    lrange,
 }
 
 struct CacheElement(object value, DateTime? timeout = null)

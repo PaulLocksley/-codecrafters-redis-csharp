@@ -56,6 +56,16 @@ internal class Program
         {
             return $"${inputString.Length}\r\n{inputString}\r\n";
         }
+        static string CreateListString(IList<string> list)
+        {
+            var output_string = new StringBuilder();
+            output_string.Append($"*{list.Count}\r\n");
+            foreach (var listElement in list)
+            {
+                output_string.Append(CreateBulkString(listElement));
+            }
+            return output_string.ToString();
+        }
 
         var cache = new RedisCache();
 
@@ -88,6 +98,10 @@ internal class Program
                         break;
                     case RedisCommands.rpush:
                         output_string.Append($":{cache.RPush(input)}\r\n");
+                        break;
+                    case RedisCommands.lrange:
+                        var list = cache.ListRange(input);
+                        output_string.Append(CreateListString(list));
                         break;
                 }
                 stream.Write(Encoding.UTF8.GetBytes(output_string.ToString()));

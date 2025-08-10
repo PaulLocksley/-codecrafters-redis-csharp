@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data;
 using System.Dynamic;
+using System.Runtime.CompilerServices;
 
 namespace codecrafters_redis.src;
 
@@ -68,6 +69,18 @@ internal class RedisCache
         _cache[command.Args[0]] = new CacheElement(value: list);
         return list.Count;
     }
+
+    public IList<string> ListRange(RedisCommand command)
+    {
+        var item = getCachedItem(command.Args[0]);
+        if (item is null) { return []; }
+        var items = item.Value.Value as List<string>;
+        var startIndex = int.Parse(command.Args[1]);
+        if (startIndex >= items!.Count) { return []; }
+        var endIndex = Math.Min(int.Parse(command.Args[2]), items!.Count - 1);
+        return items[startIndex..(endIndex + 1)];
+    }
+
     public RedisCache()
     {
         _cache = new();
