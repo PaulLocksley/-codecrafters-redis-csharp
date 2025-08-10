@@ -114,7 +114,7 @@ internal class Program
                         output_string.Append(list_item_value switch
                         {
                             null => "$-1\r\n",
-                            _ => CreateBulkString(list_item_value)
+                            _ => CreateListString(list_item_value)
                         });
                         break;
                 }

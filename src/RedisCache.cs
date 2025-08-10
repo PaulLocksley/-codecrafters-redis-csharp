@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Data;
 using System.Dynamic;
 using System.Reflection.Metadata.Ecma335;
@@ -88,15 +89,16 @@ internal class RedisCache
         return list.Count;
     }
 
-    public string? LPop(RedisCommand command)
+    public IList<string>? LPop(RedisCommand command)
     {
         var maybeCacheElement = getCachedItem(command.Args[0]);
         var list = maybeCacheElement?.Value as List<string> ?? null;
         if (list is null || list.Count == 0) { return null; }
-        var item = list[0];
-        list.RemoveAt(0);
+        var items_to_remove = command.Args.Count > 1 ? int.Parse(command.Args[1]) : 1;
+        var removedItems = list[0..(Math.Min(items_to_remove, list.Count))];
+        list = items_to_remove < list.Count ? list[items_to_remove..] : [];
         _cache[command.Args[0]] = new CacheElement(value: list);
-        return item;
+        return removedItems;
     }
     public IList<string> ListRange(RedisCommand command)
     {
