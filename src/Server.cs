@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel.Design;
 using System.Net;
 using System.Net.Sockets;
@@ -48,33 +49,56 @@ static RedisCommand parseCommand(NetworkStream input)
     return new RedisCommand(command, argument_list);
 }
 
-static async Task handleConnection(TcpClient tcpClient)
+static string CreateBulkString(string inputString)
+{
+    return $"${inputString.Length}\r\n{inputString}\r\n";
+}
+
+var cache = new ConcurrentDictionary<string, CacheElement>();
+
+static async Task handleConnection(TcpClient tcpClient, ConcurrentDictionary<string, CacheElement> cache)
 {
     await using NetworkStream stream = tcpClient.GetStream();
     while (stream.CanRead)
     {
         var input = parseCommand(stream);
-
-        var output_string = input.Command switch
+        var output_string = new StringBuilder();
+        switch (input.Command)
         {
-            RedisCommands.ping => "+PONG\r\n",
-            RedisCommands.echo => string.Concat(input.Args.Select(arg => $"${arg.Length}\r\n{arg}\r\n")),
-            _ => "Err"
-        };
-
-        stream.Write(Encoding.UTF8.GetBytes(output_string));
+            case RedisCommands.ping:
+                output_string.Append("+PONG\r\n");
+                break;
+            case RedisCommands.echo:
+                output_string.AppendJoin("", input.Args.Select(arg => CreateBulkString(arg)));
+                break;
+            case RedisCommands.set:
+                cache[input.Args[0]] = new CacheElement(value: input.Args[1]);
+                output_string.Append("+OK\r\n");
+                break;
+            case RedisCommands.get:
+                if (cache.TryGetValue(input.Args[0], out CacheElement cachedElement))
+                {
+                    output_string.Append(CreateBulkString(cachedElement.value));
+                }
+                else
+                {
+                    output_string.Append("$-1\r\n");
+                }
+                break;
+        }
+        stream.Write(Encoding.UTF8.GetBytes(output_string.ToString()));
     }
 
 }
 
-TcpListener server = new TcpListener(IPAddress.Any, 6379);
+var server = new TcpListener(IPAddress.Any, 6379);
 server.Start();
 try
 {
     while (true)
     {
         var client = await server.AcceptTcpClientAsync();
-        _ = Task.Run(() => handleConnection(client));
+        _ = Task.Run(() => handleConnection(client, cache));
     }
 }
 finally
