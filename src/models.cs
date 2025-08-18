@@ -16,6 +16,7 @@ public enum RedisCommands
     lrange,
     llen,
     lpop,
+    blpop,
 }
 
 struct CacheElement(object value, DateTime? timeout = null)
@@ -23,4 +24,20 @@ struct CacheElement(object value, DateTime? timeout = null)
 
     public DateTime? Timeout = timeout;
     public object Value = value;
+}
+
+
+public class AsyncSignalQueue
+{
+    private readonly SemaphoreSlim _semaphore = new(0);
+
+    public void Enqueue()
+    {
+        _semaphore.Release();
+    }
+
+    public async Task WaitAsync(CancellationToken ct = default)
+    {
+        await _semaphore.WaitAsync(ct);
+    }
 }

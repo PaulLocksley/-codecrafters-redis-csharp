@@ -4,13 +4,15 @@ using System.Data;
 using System.Dynamic;
 using System.Reflection.Metadata.Ecma335;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using System.Windows.Markup;
 
 namespace codecrafters_redis.src;
 
 internal class RedisCache
 {
     private ConcurrentDictionary<string, CacheElement> _cache;
-
+    private readonly ConcurrentDictionary<string, AsyncSignalQueue> _queues = new();
     private IDictionary<string, string> parseSetArguments(IList<string> argument_list)
     {
         var known_commands = new string[] { "px" };
@@ -79,9 +81,18 @@ internal class RedisCache
         {
             list = [.. list.Prepend(command.Args[i])];
         }
-        _cache[command.Args[0]] = new CacheElement(value: list);
+        SetCacheList(command.Args[0], list);
         return list.Count;
     }
+    private void SetCacheList(string key, IList<string> list)
+    {
+        _cache[key] = new CacheElement(value: list);
+        if (list.Count == 0) { return; }
+
+
+        _queues[key].Enqueue();
+    }
+
     public int LLen(RedisCommand command)
     {
         var maybeCacheElement = getCachedItem(command.Args[0]);
@@ -98,6 +109,24 @@ internal class RedisCache
         var removedItems = list[0..(Math.Min(items_to_remove, list.Count))];
         list = items_to_remove < list.Count ? list[items_to_remove..] : [];
         _cache[command.Args[0]] = new CacheElement(value: list);
+        return removedItems;
+    }
+
+    public async Task<IList<string>?> BLPop(RedisCommand command)
+    {
+        var maybeCacheElement = getCachedItem(command.Args[0]);
+        var list = maybeCacheElement?.Value as List<string> ?? null;
+        if (list is null || list.Count == 0)
+        {
+            await _queues[command.Args[0]].WaitAsync();
+            maybeCacheElement = getCachedItem(command.Args[0]);
+            list = maybeCacheElement?.Value as List<string> ?? null;
+            if (list is null) { throw new Exception("Somehow list is still null!"); }
+        }
+        var items_to_remove = command.Args.Count > 1 ? int.Parse(command.Args[1]) : 1;
+        var removedItems = list[0..Math.Min(items_to_remove, list.Count)];
+        list = items_to_remove < list.Count ? list[items_to_remove..] : [];
+        SetCacheList(command.Args[0], list);
         return removedItems;
     }
     public IList<string> ListRange(RedisCommand command)
