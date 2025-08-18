@@ -120,13 +120,12 @@ internal class RedisCache
         var key = command.Args[0];
         var maybeCacheElement = getCachedItem(key);
         var list = maybeCacheElement?.Value as List<string> ?? null;
-        if (list is null || list.Count == 0)
+        while (list is null || list.Count == 0)
         {
             if (!_queues.ContainsKey(key)) { _queues[key] = new AsyncSignalQueue(); }
             await _queues[key].WaitAsync();
             maybeCacheElement = getCachedItem(key);
             list = maybeCacheElement?.Value as List<string> ?? null;
-            if (list is null) { throw new Exception("Somehow list is still null!"); }
         }
         var removedItem = list[0];
         list = list.Count > 1 ? list[1..] : [];
