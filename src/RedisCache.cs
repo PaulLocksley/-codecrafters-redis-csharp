@@ -115,7 +115,7 @@ internal class RedisCache
         return removedItems;
     }
 
-    public async Task<IList<string>?> BLPop(RedisCommand command)
+    public async Task<string?> BLPop(RedisCommand command)
     {
         var key = command.Args[0];
         var maybeCacheElement = getCachedItem(key);
@@ -128,11 +128,10 @@ internal class RedisCache
             list = maybeCacheElement?.Value as List<string> ?? null;
             if (list is null) { throw new Exception("Somehow list is still null!"); }
         }
-        var items_to_remove = 1;
-        var removedItems = list[0..Math.Min(items_to_remove, list.Count)];
-        list = items_to_remove < list.Count ? list[items_to_remove..] : [];
+        var removedItem = list[0];
+        list = list.Count > 1 ? list[1..] : [];
         SetCacheList(key, list);
-        return removedItems;
+        return removedItem;
     }
     public IList<string> ListRange(RedisCommand command)
     {

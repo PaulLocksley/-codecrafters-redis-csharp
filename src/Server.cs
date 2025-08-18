@@ -124,7 +124,7 @@ internal class Program
                     output_string.Append(blist_item_value switch
                     {
                         null => "$-1\r\n",
-                        _ => CreateSmartListString(blist_item_value)
+                        _ => CreateSmartListString([input.Args[0], blist_item_value])
                     });
                     break;
                 default:
