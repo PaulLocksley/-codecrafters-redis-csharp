@@ -121,6 +121,17 @@ internal class Program
                             _ => CreateSmartListString(list_item_value)
                         });
                         break;
+                    case RedisCommands.blpop:
+                        var blist_item_value = await cache.BLPop(input);
+                        output_string.Append(blist_item_value switch
+                        {
+                            null => "$-1\r\n",
+                            _ => CreateSmartListString(blist_item_value)
+                        });
+                        break;
+                    default:
+                        output_string.Append("you dummy");
+                        break;
                 }
                 stream.Write(Encoding.UTF8.GetBytes(output_string.ToString()));
             }
