@@ -76,65 +76,64 @@ internal class Program
         static async Task handleConnection(TcpClient tcpClient, RedisCache cache)
         {
             await using NetworkStream stream = tcpClient.GetStream();
-            while (stream.CanRead)
+            var input = parseCommand(stream);
+            var output_string = new StringBuilder();
+            switch (input.Command)
             {
-                var input = parseCommand(stream);
-                var output_string = new StringBuilder();
-                switch (input.Command)
-                {
-                    case RedisCommands.ping:
-                        output_string.Append("+PONG\r\n");
-                        break;
-                    case RedisCommands.echo:
-                        output_string.AppendJoin("", input.Args.Select(arg => CreateBulkString(arg)));
-                        break;
-                    case RedisCommands.set:
-                        cache.SetCacheValue(input);
-                        output_string.Append("+OK\r\n");
-                        break;
-                    case RedisCommands.get:
-                        var cache_value = cache.GetCacheValue(input);
-                        output_string.Append(cache_value switch
-                        {
-                            null => "$-1\r\n",
-                            _ => CreateBulkString(cache_value)
-                        });
-                        break;
-                    case RedisCommands.rpush:
-                        output_string.Append($":{cache.RPush(input)}\r\n");
-                        break;
-                    case RedisCommands.lpush:
-                        output_string.Append($":{cache.LPush(input)}\r\n");
-                        break;
-                    case RedisCommands.llen:
-                        output_string.Append($":{cache.LLen(input)}\r\n");
-                        break;
-                    case RedisCommands.lrange:
-                        var list = cache.ListRange(input);
-                        output_string.Append(CreateListString(list));
-                        break;
-                    case RedisCommands.lpop:
-                        var list_item_value = cache.LPop(input);
-                        output_string.Append(list_item_value switch
-                        {
-                            null => "$-1\r\n",
-                            _ => CreateSmartListString(list_item_value)
-                        });
-                        break;
-                    case RedisCommands.blpop:
-                        var blist_item_value = await cache.BLPop(input);
-                        output_string.Append(blist_item_value switch
-                        {
-                            null => "$-1\r\n",
-                            _ => CreateSmartListString(blist_item_value)
-                        });
-                        break;
-                    default:
-                        output_string.Append("you dummy");
-                        break;
-                }
-                stream.Write(Encoding.UTF8.GetBytes(output_string.ToString()));
+                case RedisCommands.ping:
+                    output_string.Append("+PONG\r\n");
+                    break;
+                case RedisCommands.echo:
+                    output_string.AppendJoin("", input.Args.Select(arg => CreateBulkString(arg)));
+                    break;
+                case RedisCommands.set:
+                    cache.SetCacheValue(input);
+                    output_string.Append("+OK\r\n");
+                    break;
+                case RedisCommands.get:
+                    var cache_value = cache.GetCacheValue(input);
+                    output_string.Append(cache_value switch
+                    {
+                        null => "$-1\r\n",
+                        _ => CreateBulkString(cache_value)
+                    });
+                    break;
+                case RedisCommands.rpush:
+                    output_string.Append($":{cache.RPush(input)}\r\n");
+                    break;
+                case RedisCommands.lpush:
+                    output_string.Append($":{cache.LPush(input)}\r\n");
+                    break;
+                case RedisCommands.llen:
+                    output_string.Append($":{cache.LLen(input)}\r\n");
+                    break;
+                case RedisCommands.lrange:
+                    var list = cache.ListRange(input);
+                    output_string.Append(CreateListString(list));
+                    break;
+                case RedisCommands.lpop:
+                    var list_item_value = cache.LPop(input);
+                    output_string.Append(list_item_value switch
+                    {
+                        null => "$-1\r\n",
+                        _ => CreateSmartListString(list_item_value)
+                    });
+                    break;
+                case RedisCommands.blpop:
+                    var blist_item_value = await cache.BLPop(input);
+                    output_string.Append(blist_item_value switch
+                    {
+                        null => "$-1\r\n",
+                        _ => CreateSmartListString(blist_item_value)
+                    });
+                    break;
+                default:
+                    output_string.Append("you dummy");
+                    break;
             }
+            stream.Write(Encoding.UTF8.GetBytes(output_string.ToString()));
+            await stream.FlushAsync();
+            stream.Close();
 
         }
 
