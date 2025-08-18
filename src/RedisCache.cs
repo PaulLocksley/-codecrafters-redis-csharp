@@ -87,12 +87,15 @@ internal class RedisCache
     private void SetCacheList(string key, IList<string> list)
     {
         _cache[key] = new CacheElement(value: list);
-        if (list.Count == 0) { return; }
-        if (!_queues.ContainsKey(key))
+        Task.Run(() =>
         {
-            _queues[key] = new AsyncSignalQueue();
-        }
-        _queues[key].Enqueue();
+            if (list.Count == 0) { return; }
+            if (!_queues.ContainsKey(key))
+            {
+                _queues[key] = new AsyncSignalQueue();
+            }
+            _queues[key].Enqueue();
+        });
 
     }
 
