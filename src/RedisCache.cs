@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Data;
 using System.Dynamic;
+using System.Linq.Expressions;
 using System.Reflection.Metadata.Ecma335;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -118,22 +119,52 @@ internal class RedisCache
         return removedItems;
     }
 
-    public async Task<string?> BLPop(RedisCommand command)
+    public async Task<(string key, string value)?> BLPop(RedisCommand command)
     {
-        var key = command.Args[0];
+        var keys = command.Args.ToArray()[..^1];
+        var timeout = int.Parse(command.Args.Last());
+        var tasks = new Dictionary<string, (Task<(string, string)> task, CancellationTokenSource cts)>();
+        foreach (var key in keys)
+        {
+            var token = new CancellationTokenSource();
+            tasks[key] = (Blpopkey(key, token.Token), token);
+        }
+        var completed_task = await Task.WhenAny(tasks.Values.Select(v => v.task));
+        foreach (var item in tasks)
+        {
+            if (item.Value.task != completed_task)
+            {
+                item.Value.cts.Cancel();
+            }
+        }
+        return await completed_task;
+    }
+
+    private async Task<(string, string)> Blpopkey(string key, CancellationToken token)
+    {
         var maybeCacheElement = getCachedItem(key);
         var list = maybeCacheElement?.Value as List<string> ?? null;
+        token.ThrowIfCancellationRequested();
         while (list is null || list.Count == 0)
         {
-            if (!_queues.ContainsKey(key)) { _queues[key] = new AsyncSignalQueue(); }
-            await _queues[key].WaitAsync();
-            maybeCacheElement = getCachedItem(key);
-            list = maybeCacheElement?.Value as List<string> ?? null;
+            try
+            {
+                if (!_queues.ContainsKey(key)) { _queues[key] = new AsyncSignalQueue(); }
+                await _queues[key].WaitAsync(token);
+                token.ThrowIfCancellationRequested();
+                maybeCacheElement = getCachedItem(key);
+                list = maybeCacheElement?.Value as List<string> ?? null;
+            }
+            catch (OperationCanceledException)
+            {
+                _queues[key].Enqueue();
+                return ("", "");
+            }
         }
         var removedItem = list[0];
         list = list.Count > 1 ? list[1..] : [];
         SetCacheList(key, list);
-        return removedItem;
+        return (key, removedItem);
     }
     public IList<string> ListRange(RedisCommand command)
     {

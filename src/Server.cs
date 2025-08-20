@@ -120,12 +120,9 @@ internal class Program
                     });
                     break;
                 case RedisCommands.blpop:
-                    var blist_item_value = await cache.BLPop(input);
-                    output_string.Append(blist_item_value switch
-                    {
-                        null => "$-1\r\n",
-                        _ => CreateSmartListString([input.Args[0], blist_item_value])
-                    });
+                    var blist = await cache.BLPop(input);
+                    output_string.Append(blist is null ? "$-1\r\n" : CreateSmartListString(new List<string> { blist.Value.key, blist.Value.value })
+                    );
                     break;
                 default:
                     output_string.Append("you dummy");
