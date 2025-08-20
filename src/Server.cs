@@ -128,7 +128,7 @@ internal class Program
                     output_string.Append("you dummy");
                     break;
             }
-            Console.WriteLine($"Sending output to client: {output_string}");
+            Console.WriteLine($"Sending output to client: {output_string} \n stream status: canwrite {stream.CanWrite}");
             stream.Write(Encoding.UTF8.GetBytes(output_string.ToString()));
             await stream.FlushAsync();
             stream.Close();
